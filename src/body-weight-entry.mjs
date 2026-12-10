@@ -1,5 +1,5 @@
 // Candidate pure helpers for PepDay V3.0 weight capture.
-// NOT wired to application registration or any deployed endpoint.
+// Wired in isolated feature branch only; not deployed to TEST or PROD.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
 const NUMBER=/^\d{1,3}(?:[.,]\d{1,2})?$/;
