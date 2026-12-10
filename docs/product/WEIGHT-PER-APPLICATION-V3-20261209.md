@@ -1,6 +1,6 @@
 # PepDay V3.0 — Requisito aprovado: peso obrigatório ao registrar aplicação
 
-**Data da decisão:** 09/12/2026 (conversa com o proprietário). **Status:** APROVADO COMO REQUISITO DE PRODUTO; **NÃO IMPLEMENTADO / NÃO PUBLICADO**. Branch de trabalho `feature/weight-per-application-20261209` baseada em `v3.0-bloco-b` commit `5c976d5dfb534210e561fdf8d8ed6c5a853bc041`.
+**Data da decisão:** 09/12/2026 (conversa com o proprietário). **Status:** APROVADO COMO REQUISITO; **INTERFACE/OUTBOX IMPLEMENTADAS EM BRANCH DRAFT, RPC/MIGRATION REMOTAS NÃO IMPLEMENTADAS, NÃO PUBLICADO**. Branch de trabalho `feature/weight-per-application-20261209` baseada em `v3.0-bloco-b` commit `5c976d5dfb534210e561fdf8d8ed6c5a853bc041`.
 
 ## Decisão expressa
 - **Acompanhar APENAS PESO CORPORAL** (em kg). Não criar medidas, cintura, abdômen, altura, IMC, ingestão alimentar, fotos corporais nem avaliações médicas.
@@ -46,3 +46,15 @@
 
 ## Próxima ação curta
 Implementar e testar, em branch de funcionalidade isolada, o validador de peso e a captura antes do enqueue; preparar posteriormente a migration/RPC versionada e o histórico no Perfil. Nenhuma aplicação de SQL remoto ou publicação até comprovação de segurança/backup e QA das mudanças.
+
+## Atualização de implementação em branch — 09/12/2026 (não homologada)
+- `index.html`: modal acessível `weightEntryDialog` com unidade kg e campo inicialmente vazio, validação antes de confirmar, botão de cancelar; cartão `weightHistoryCard` no Perfil com peso mais recente, variação, gráfico e lista datada.
+- `style.css`: estilos mobile para modal e histórico, sem alterar cobrança.
+- `app.js`: `toggleDone` solicita peso **somente** ao registrar, não ao desfazer; não enfileira operação sem novo peso válido nem após troca de conta. Renderiza histórico exclusivamente de aplicações confirmadas no escopo atual, ignora registros desfeitos e históricos sem peso. Modal rejeita fechamento sem valor, último peso exibido só como referência datada.
+- `src/pepday-repository.mjs`: exige novo peso válido (1 a 500 kg, até 2 casas) e data/hora válida, grava `weightKg` e `appliedAt` na outbox em um único payload durável. Não modifica saldo ao cancelar a tela.
+- `src/sync-api.mjs`: novos eventos com `weightKg` enviam `register_application_with_weight`; eventos antigos já pendentes sem a propriedade continuam utilizando a RPC legada. Não fazer downgrade silencioso de dados inválidos.
+- `sw.js`: cache privado PWA escopado incrementado para `pepday-v3-profile-sync-34`, incluindo `src/body-weight-entry.mjs` para futuras operações offline; `tests/pwa-install.test.mjs` alinhado ao novo cache.
+- `src/remote-snapshot.mjs` já reidrata `applications` com todos os campos (spread da linha confirmada), inclusive futuro `weight_kg`. `public.export_my_data()` já agrega linhas de `applications` em `to_jsonb`, mas a verificação em PostgreSQL com a coluna nova e a política de dados permanece pendente.
+- **SQL NÃO APLICADO:** `docs/operations/WEIGHT-APPLICATION-RPC-SQL-DRAFT-20261209.sql` especifica coluna nullable para legado e nova função transacional de mesmo ID, owner, replay/peso imutável, preservando rota antiga. Arquivo está **fora** de `supabase/migrations`; não há migration executável nem alteração no Supabase. A função não existe no ambiente publicado, portanto **não colocar este cliente em TEST/PROD ainda**.
+- **Validação disponível nesta sessão:** 17/17 funções de testes JavaScript dos dois arquivos `tests/body-weight-entry.test.mjs` e `tests/body-weight-integration-contract.test.mjs` executadas em V8 isolado com fonte literal do GitHub, mais 6/6 verificações de sintaxe/estrutura = **23/23 PASS (isolado, NÃO NODE TEST RUNNER)**. Um teste inicialmente detectou expectativa errada da ordem de atributos HTML, corrigida, reexecutada e aprovada. **`npm test`, `npm run build:test`, PostgreSQL real, sincronização end-to-end, consentimento legal e QA humano alterado NÃO EXECUTADOS**. Os 672 PASS anteriores continuam históricos e não foram repetidos. Mac listado online não respondeu ao comando remoto, PC CenterPhone offline; nenhuma cópia local alterada.
+- **PENDENTE PARA HOMOLOGAÇÃO:** criar migration via CLI atual e ensaiar em DB isolado, ajustar consentimento sensível/Política de Privacidade com versão, provar RLS, exportação/deleção, sync offline e rollback, executar regressão real e build; realizar apenas retestes humanos específicos do fluxo de peso modificado. Não iniciar deploy a partir da PR DRAFT nem publicar branch V3 inteira sem revisão separada.
