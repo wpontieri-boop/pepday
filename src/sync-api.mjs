@@ -1,3 +1,4 @@
+import {parseNewWeightKg} from './body-weight-entry.mjs';
 export function parseRetryAfter(value,now=Date.now()){
   if(value==null||String(value).trim()==='')return null;
   const raw=String(value).trim();
@@ -77,8 +78,16 @@ export function createSyncApi({client,config,fetchImpl=globalThis.fetch,clock=()
   async function send(operation){
     const p=operation.payload||{};let name,args;
     if(operation.type==='application'){
-      name='register_application';args={p_operation_id:operation.operationId,p_expected_user:p.expectedUserId,
-        p_routine_id:p.routineId,p_routine_version_id:p.routineVersionId,p_vial_id:p.vialId,p_scheduled_date:p.scheduledDate,p_applied_at:p.appliedAt??null};
+      // Pending operations created before the weight feature retain their legacy RPC.
+      // New operations must never silently downgrade to the legacy route.
+      const hasWeight=Object.hasOwn(p,'weightKg');
+      const validatedWeight=hasWeight?parseNewWeightKg(typeof p.weightKg==='number'?String(p.weightKg):p.weightKg):null;
+      if(hasWeight)ensure(validatedWeight!==null,'Peso novo inválido na fila.','WEIGHT_REQUIRED');
+      name=hasWeight?'register_application_with_weight':'register_application';
+      args={p_operation_id:operation.operationId,p_expected_user:p.expectedUserId,
+        p_routine_id:p.routineId,p_routine_version_id:p.routineVersionId,p_vial_id:p.vialId,
+        p_scheduled_date:p.scheduledDate,p_applied_at:p.appliedAt??null};
+      if(hasWeight)args.p_weight_kg=validatedWeight;
     }else if(operation.type==='undo'){
       name='undo_application';args={p_undo_operation_id:operation.operationId,p_expected_user:p.expectedUserId,p_application_id:p.applicationId,p_undone_at:p.undoneAt??null};
     }else [name,args]=entityRpc(operation);
