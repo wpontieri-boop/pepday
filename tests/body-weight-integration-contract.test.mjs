@@ -12,7 +12,7 @@ test('profile and modal are accessible and weight begins blank',async()=>{
  assert.match(html,/id="weightEntryValue"[^>]*inputmode="decimal"/);
  assert.match(html,/id="weightEntryConfirm"[^>]*disabled/);
  assert.match(html,/id="weightEntryCancel"[^>]*formnovalidate/);
- assert.match(html,/id="weightHistoryCard"[^>]*hidden/);
+ assert.match(html,/<section class="card weight-history-card hidden" id="weightHistoryCard"/);
 });
 test('Register action requests new kg BEFORE creating outbox, undo remains separate',async()=>{
  const app=await source('app.js');
