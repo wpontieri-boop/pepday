@@ -4,9 +4,122 @@ let routines=[],vials=[],confirmedApplications=[],outboxOperations=[],localRepos
 let lastCalc=null, editing=null, editingVial=null, vialReturnToRoutine=false;
 let scopeGeneration=0,scopeTransition=Promise.resolve(null);
 const applicationIntentInFlight=new Set();
+let weightHelpersPromise=null;
+const loadWeightHelpers=()=>weightHelpersPromise??=import('./src/body-weight-entry.mjs');
+let weightDialogPending=false;
 
-function renderLocalData(){renderToday();renderRoutines();renderVials()}
+function weightKgText(value){
+  return Number(value).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:2})+' kg';
+}
+
+function renderWeightHistory(){
+  const card=$('#weightHistoryCard'),repository=localRepository;
+  const scope=repository?.accountScope,token=scopeGeneration;
+  if(!card)return;
+  const isAccount=localDataState==='ready'&&scope?.startsWith('user:');
+  card.classList.toggle('hidden',!isAccount);
+  if(!isAccount){
+    $('#weightHistoryChart')?.replaceChildren?.();
+    $('#weightHistoryList')?.replaceChildren?.();
+    return;
+  }
+  loadWeightHelpers().then(({bodyWeightTrend})=>{
+    if(token!==scopeGeneration||repository!==localRepository||localDataState!=='ready')return;
+    const trend=bodyWeightTrend(confirmedApplications,{userId:scope.slice(5)});
+    $('#weightCurrent').textContent=trend.latestKg===null?'—':weightKgText(trend.latestKg);
+    $('#weightDelta').textContent=trend.changeKg===null?'—':(trend.changeKg>0?'+':'')+weightKgText(trend.changeKg);
+    const desc=$('#weightHistoryDescription'),chart=$('#weightHistoryChart'),list=$('#weightHistoryList');
+    desc.textContent=trend.points.length
+      ?'Medições registradas nas aplicações confirmadas. Histórico em ordem cronológica.'
+      :'Ainda não há pesos confirmados. O registro começa na próxima aplicação.';
+    chart.replaceChildren();list.replaceChildren();
+    const points=trend.points.slice(-30);
+    if(points.length>1){
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+      svg.setAttribute('viewBox','0 0 320 122');
+      svg.setAttribute('aria-hidden','true');
+      const values=points.map(p=>p.weightKg),minimum=Math.min(...values),maximum=Math.max(...values);
+      const span=Math.max(0.2,maximum-minimum);
+      const coords=points.map((p,i)=>[12+i*296/(points.length-1),111-100*(p.weightKg-minimum)/span]);
+      const path=document.createElementNS(ns,'polyline');
+      path.setAttribute('points',coords.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' '));
+      path.setAttribute('fill','none');path.setAttribute('stroke','#55dbfc');
+      path.setAttribute('stroke-width','3');path.setAttribute('stroke-linejoin','round');
+      svg.append(path);
+      for(const [x,y] of [coords[0],coords.at(-1)]){
+        const circle=document.createElementNS(ns,'circle');
+        circle.setAttribute('cx',x.toFixed(2));circle.setAttribute('cy',y.toFixed(2));
+        circle.setAttribute('r','4');circle.setAttribute('fill','#55dbfc');svg.append(circle);
+      }
+      chart.append(svg);
+      chart.setAttribute('aria-label','Gráfico com '+points.length+' medições. Primeiro peso '+weightKgText(points[0].weightKg)+
+        '. Último peso '+weightKgText(points.at(-1).weightKg)+'.');
+    }else{
+      chart.textContent=points.length===1?'Mais um registro permitirá visualizar a evolução.':'';
+      chart.setAttribute('aria-label','Histórico de peso sem dados suficientes para o gráfico.');
+    }
+    for(const entry of trend.points.slice(-6).reverse()){
+      const li=document.createElement('li'),when=document.createElement('span'),value=document.createElement('strong');
+      when.textContent=new Date(entry.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      value.textContent=weightKgText(entry.weightKg);li.append(when,value);list.append(li);
+    }
+  }).catch(()=>{
+    if(repository===localRepository)card.classList.add('hidden');
+  });
+}
+
+async function askFreshWeight(){
+  if(weightDialogPending)return null;
+  const dialog=$('#weightEntryDialog'),form=$('#weightEntryForm'),input=$('#weightEntryValue');
+  if(!dialog||!form||!input||dialog.open)return null;
+  weightDialogPending=true;
+  const initialRepository=localRepository,initialScope=initialRepository?.accountScope;
+  const {parseNewWeightKg,bodyWeightTrend}=await loadWeightHelpers().catch(()=>({}));
+  if(!parseNewWeightKg||!bodyWeightTrend||initialRepository!==localRepository
+    ||initialScope!==localRepository?.accountScope||!initialScope?.startsWith('user:')
+    ||localDataState!=='ready'){
+    weightDialogPending=false;return null;
+  }
+  const current=bodyWeightTrend(confirmedApplications,{userId:initialScope.slice(5)});
+  const lastPoint=current.points.at(-1);
+  $('#weightEntryReference').textContent=lastPoint
+    ?'Último peso: '+weightKgText(lastPoint.weightKg)+' em '+
+      new Date(lastPoint.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+
+      ' (somente referência).'
+    :'Sem peso anterior registrado.';
+  input.value='';$('#weightEntryConfirm').disabled=true;
+  $('#weightEntryFeedback').textContent='Digite seu peso atual para confirmar.';
+  return new Promise(resolve=>{
+    let choice=null,cleaned=false;
+    const cleanup=()=>{
+      if(cleaned)return;cleaned=true;
+      form.removeEventListener('submit',onSubmit);
+      input.removeEventListener('input',onInput);
+      dialog.removeEventListener('close',onClose);
+      weightDialogPending=false;resolve(choice);
+    };
+    const onInput=()=>{
+      const valid=parseNewWeightKg(input.value)!==null;
+      $('#weightEntryConfirm').disabled=!valid;
+      $('#weightEntryFeedback').textContent=valid?'Peso pronto para registro.':'Informe um peso válido em kg.';
+    };
+    const onSubmit=event=>{
+      event.preventDefault();
+      if(event.submitter?.value==='cancel'){dialog.close('cancel');return}
+      if(parseNewWeightKg(input.value)===null){onInput();return}
+      choice=input.value.trim();
+      dialog.close('confirm');
+    };
+    const onClose=()=>cleanup();
+    form.addEventListener('submit',onSubmit);input.addEventListener('input',onInput);
+    dialog.addEventListener('close',onClose);
+    try{dialog.showModal();input.focus()}catch{cleanup()}
+  });
+}
+
+function renderLocalData(){renderToday();renderRoutines();renderVials();renderWeightHistory()}
 function clearPrivateLocalUi(state='loading',message=''){
+  if($('#weightEntryDialog')?.open)$('#weightEntryDialog').close('cancel');
   routines=[];vials=[];confirmedApplications=[];outboxOperations=[];applicationIntentInFlight.clear();localRepository=null;localDataState=state;localDataError=message;
   editing=null;editingVial=null;vialReturnToRoutine=false;
   ['routineForm','vialForm','historyCard'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
@@ -144,8 +257,19 @@ async function toggleDone(id){
    }else{
      const vial=vials.find(item=>item.id===routine.vialId),remote=confirmedRemoteRefs(routine,vial);
      if(!isCurrent())return false;
-     await repository.enqueueApplicationIntent({operationId:crypto.randomUUID(),routine,vial,scheduledDate});
-     if(!remote)alert('Registro guardado neste aparelho. Ele será enviado com o mesmo identificador quando Rotina e Frasco estiverem confirmados na conta.');
+     const weightInput=await askFreshWeight();
+     if(weightInput===null||!isCurrent())return false;
+     const {createWeightApplicationDraft}=await loadWeightHelpers();
+     if(!isCurrent())return false;
+     const draft=createWeightApplicationDraft({
+       operationId:crypto.randomUUID(),routineId:routine.id,scheduledDate,
+       appliedAt:new Date().toISOString(),weightInput
+     });
+     await repository.enqueueApplicationIntent({
+       operationId:draft.operationId,routine,vial,scheduledDate,
+       weightKg:draft.weightKg,appliedAt:draft.appliedAt
+     });
+     if(!remote)alert('Registro com peso guardado neste aparelho. Será enviado quando Rotina e Frasco estiverem confirmados na conta.');
    }
    const nextOutbox=await repository.outbox.list();if(!isCurrent())return false;outboxOperations=nextOutbox;renderToday();window.dispatchEvent(new CustomEvent('pepday:outbox-ready',{detail:{accountScope}}));return true;
  }catch(error){console.error('PepDay application intent:',error?.code||error?.name||'erro');alert('Não foi possível guardar esta intenção. Nenhum saldo foi alterado.');return false}

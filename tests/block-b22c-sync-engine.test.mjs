@@ -43,7 +43,7 @@ test('Application online confirma snapshots e saldo atomicamente; Undo dependent
 });
 
 test('UI cria intenções Application/Undo sem saldo otimista e mantém pré-requisitos recuperáveis',()=>{
-  assert.match(appSource,/repository\.enqueueApplicationIntent\(\{operationId:crypto\.randomUUID\(\),routine,vial,scheduledDate\}\)/);
+  assert.match(appSource,/weightKg:draft\.weightKg,appliedAt:draft\.appliedAt/);
   assert.match(appSource,/repository\.enqueueUndoIntent\(\{operationId:crypto\.randomUUID\(\),application/);
   assert.match(appSource,/repository\.outbox\.resolvePrerequisites\(operation\.operationId/);
   assert.doesNotMatch(appSource,/Aplicações e Undo serão conectados/);
@@ -55,7 +55,7 @@ test('UI cria intenções Application/Undo sem saldo otimista e mantém pré-req
 test('repository cria uma única intenção funcional e Undo depende da Application confirmada',async()=>{
   const f=await fixture('functional-intent'),routine={id:'local-r',remoteRef:{status:'synced',id:'routine-1',versionId:'rv-1'}},
     vial=await f.repository.vials.get('vial-1');vial.remoteRef={status:'synced',id:'vial-1'};
-  const applicationOperation=uuid();await f.repository.enqueueApplicationIntent({operationId:applicationOperation,routine,vial,scheduledDate:'2026-09-16'});
+  const applicationOperation=uuid();await f.repository.enqueueApplicationIntent({operationId:applicationOperation,routine,vial,scheduledDate:'2026-09-16',weightKg:72.4,appliedAt:'2026-09-16T12:00:00Z'});
   assert.equal((await f.repository.outbox.list()).length,1);assert.deepEqual(await f.repository.confirmedCounts(),{applications:0,vialMovements:0});assert.equal((await f.repository.vials.get('vial-1')).remainingMg,10);
   await f.engine({send:async x=>confirmation(x),refreshSession:async()=>{}}).start();const confirmed=(await f.repository.applications.list())[0],undoOperation=uuid();
   await f.repository.enqueueUndoIntent({operationId:undoOperation,application:confirmed,localRoutineId:routine.id,localVialId:vial.id,scheduledDate:'2026-09-16'});
@@ -134,7 +134,7 @@ test('Undo com resposta perdida converge por replay para exatamente dois movimen
 
 test('intenção aguarda pré-requisitos remotos e depois prossegue com o mesmo UUID',async()=>{
   const f=await fixture('prerequisites'),operationId=uuid(),routine={id:'local-r'},vial={id:'vial-1'};
-  await f.repository.enqueueApplicationIntent({operationId,routine,vial,scheduledDate:'2026-09-16'});let sends=0;await f.engine({send:async x=>{sends++;return confirmation(x)},refreshSession:async()=>{}}).start();
+  await f.repository.enqueueApplicationIntent({operationId,routine,vial,scheduledDate:'2026-09-16',weightKg:72.4,appliedAt:'2026-09-16T12:00:00Z'});let sends=0;await f.engine({send:async x=>{sends++;return confirmation(x)},refreshSession:async()=>{}}).start();
   let row=await f.repository.outbox.get(operationId);assert.equal(sends,0);assert.equal(row.status,'pending');assert.equal(row.attemptCount,0);
   row=await f.repository.outbox.resolvePrerequisites(operationId,{payload:{...row.payload,routineId:'routine-1',routineVersionId:'rv-1',vialId:'vial-1'}});
   await f.engine({send:async x=>{sends++;assert.equal(x.operationId,operationId);return confirmation(x)},refreshSession:async()=>{}}).start();

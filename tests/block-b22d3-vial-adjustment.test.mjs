@@ -81,7 +81,7 @@ test('Application criada durante ajuste espera confirmação do Frasco',async()=
   await f.repository.routines.put({id:routineId,vialId:id,name:'Rotina',remoteRef:{status:'synced',id:routineId,versionId,version:1}});
   await f.repository.adjustVialBalanceWithOutbox(id,8,{operationId:adjustOp});
   const routine=await f.repository.routines.get(routineId),vial=await f.repository.vials.get(id),applicationOp=uuid();
-  await f.repository.enqueueApplicationIntent({operationId:applicationOp,routine,vial,scheduledDate:'2026-09-28'});
+  await f.repository.enqueueApplicationIntent({operationId:applicationOp,routine,vial,scheduledDate:'2026-09-28',weightKg:72.4,appliedAt:'2026-09-28T12:00:00Z'});
   const queued=await f.repository.outbox.get(applicationOp);
   assert.equal(queued.blockedReason,'remote-prerequisites');assert.equal(queued.payload.vialId,null);await f.close();
 });

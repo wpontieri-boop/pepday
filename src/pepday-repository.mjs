@@ -1,5 +1,6 @@
 import { openLocalDatabase } from './local-db.mjs';
 import { createSyncOutbox, enqueueOutboxInTransaction } from './sync-outbox.mjs';
+import {parseNewWeightKg} from './body-weight-entry.mjs';
 
 const ENTITY_STORES=new Set(['vials','routines','routineVersions','applications','vialMovements']);
 const WRITABLE_COLLECTIONS=new Set(['vials','routines','drafts','meta','migrationReceipts']);
@@ -144,13 +145,19 @@ export function createPepDayRepository({database,accountScope,outboxOptions={}})
         return {entity:clone(entity),outbox:queued,noop:false};
       });
     },
-    async enqueueApplicationIntent({operationId,routine,vial,scheduledDate}){
+    async enqueueApplicationIntent({operationId,routine,vial,scheduledDate,weightKg,appliedAt}){
       const scope=getScope();if(!scope.startsWith('user:'))throw new Error('Application exige conta autenticada.');
+      const confirmedKg=parseNewWeightKg(typeof weightKg==='number'?String(weightKg):weightKg);
+      if(confirmedKg===null||typeof appliedAt!=='string'||!Number.isFinite(Date.parse(appliedAt))
+        ||!/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(appliedAt)){
+        const error=new Error('Peso atual obrigatório para registrar aplicação.');
+        error.code='WEIGHT_REQUIRED';throw error;
+      }
       const rr=routine?.remoteRef,vr=vial?.remoteRef,remote=rr?.status==='synced'&&vr?.status==='synced'&&rr.id&&rr.versionId&&vr.id;
       return outbox.enqueue({operationId,type:'application',entityType:'application',entityId:`${assertId(routine?.id)}:${scheduledDate}`,
         dependencies:[],blockedReason:remote?null:'remote-prerequisites',payload:{expectedUserId:scope.slice(5),localRoutineId:routine.id,
           localVialId:assertId(vial?.id),routineId:remote?rr.id:null,routineVersionId:remote?rr.versionId:null,vialId:remote?vr.id:null,
-          scheduledDate,appliedAt:null}});
+          scheduledDate,appliedAt,weightKg:confirmedKg}});
     },
     async enqueueUndoIntent({operationId,application,localRoutineId,localVialId,scheduledDate}){
       const scope=getScope();if(!scope.startsWith('user:'))throw new Error('Undo exige conta autenticada.');
