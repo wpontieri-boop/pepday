@@ -258,6 +258,17 @@
         <p class="pro-data-note">Mensal e anual são assinaturas com renovação automática pelo Mercado Pago. Você pode cancelar futuras renovações no Perfil. O cancelamento não apaga seus dados, e o acesso já pago permanece até o fim do período vigente quando aplicável. O direito de arrependimento previsto em lei permanece assegurado.</p>
         <p class="pro-data-note">Seus dados permanecem salvos mesmo se o teste ou a assinatura terminar. Isso também vale para acesso por código promocional. Ao voltar ao PRO, tudo é liberado novamente.</p>
       </section>
+      <section class="card weight-history-card hidden" id="weightHistoryCard" aria-labelledby="weightHistoryTitle">
+        <div class="card-title"><span id="weightHistoryTitle">MEU PESO</span><span class="muted">kg</span></div>
+        <div class="weight-history-overview">
+          <div><small>ÚLTIMO PESO</small><strong id="weightCurrent">—</strong></div>
+          <div><small>EVOLUÇÃO NO PERÍODO</small><strong id="weightDelta">—</strong></div>
+        </div>
+        <p class="muted" id="weightHistoryDescription">Seu peso será registrado ao confirmar cada aplicação da rotina.</p>
+        <div class="weight-chart-wrap" id="weightHistoryChart" aria-label="Evolução do peso" role="img"></div>
+        <ol class="weight-history-list" id="weightHistoryList" aria-label="Últimos pesos registrados"></ol>
+        <p class="muted">A evolução é apenas informativa e não indica efeito de uma substância ou tratamento.</p>
+      </section>
       <section class="card form" id="accountPanel" aria-labelledby="accountTitle">
         <h3 id="accountTitle">Minha conta</h3>
         <p id="accountStatus" role="status" aria-live="polite">Preparando acesso à conta…</p>
@@ -404,6 +415,25 @@
       </div>
     </div>
   </div>
+
+  <dialog id="weightEntryDialog" class="weight-entry-dialog" aria-labelledby="weightEntryTitle" aria-describedby="weightEntryHint">
+    <form id="weightEntryForm" method="dialog">
+      <small>REGISTRO DA ROTINA</small>
+      <h3 id="weightEntryTitle">Qual é seu peso agora?</h3>
+      <p id="weightEntryHint" class="muted">Informe seu peso atual antes de confirmar esta aplicação. O valor anterior não será preenchido automaticamente.</p>
+      <label for="weightEntryValue">Peso atual (kg)</label>
+      <div class="input-unit weight-input-unit">
+        <input id="weightEntryValue" type="text" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="Ex.: 72,4" required aria-describedby="weightEntryFeedback">
+        <span>kg</span>
+      </div>
+      <p id="weightEntryReference" class="muted"></p>
+      <p id="weightEntryFeedback" role="status" aria-live="polite">Preencha para confirmar.</p>
+      <div class="account-actions">
+        <button id="weightEntryConfirm" class="primary" type="submit" value="confirm" disabled>Confirmar aplicação</button>
+        <button id="weightEntryCancel" class="ghost" type="submit" value="cancel" formnovalidate>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="pushRoutineDialog" class="pro-gate" aria-labelledby="pushRoutineTitle" aria-describedby="pushRoutineMessage">
     <small>ROTINA CRIADA</small>
