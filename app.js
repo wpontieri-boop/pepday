@@ -4,7 +4,8 @@ let routines=[],vials=[],confirmedApplications=[],outboxOperations=[],localRepos
 let lastCalc=null, editing=null, editingVial=null, vialReturnToRoutine=false;
 let scopeGeneration=0,scopeTransition=Promise.resolve(null);
 const applicationIntentInFlight=new Set();
-const weightHelpersPromise=import('./src/body-weight-entry.mjs');
+let weightHelpersPromise=null;
+const loadWeightHelpers=()=>weightHelpersPromise??=import('./src/body-weight-entry.mjs');
 let weightDialogPending=false;
 
 function weightKgText(value){
@@ -18,11 +19,11 @@ function renderWeightHistory(){
   const isAccount=localDataState==='ready'&&scope?.startsWith('user:');
   card.classList.toggle('hidden',!isAccount);
   if(!isAccount){
-    $('#weightHistoryChart')?.replaceChildren();
-    $('#weightHistoryList')?.replaceChildren();
+    $('#weightHistoryChart')?.replaceChildren?.();
+    $('#weightHistoryList')?.replaceChildren?.();
     return;
   }
-  weightHelpersPromise.then(({bodyWeightTrend})=>{
+  loadWeightHelpers().then(({bodyWeightTrend})=>{
     if(token!==scopeGeneration||repository!==localRepository||localDataState!=='ready')return;
     const trend=bodyWeightTrend(confirmedApplications,{userId:scope.slice(5)});
     $('#weightCurrent').textContent=trend.latestKg===null?'—':weightKgText(trend.latestKg);
@@ -73,7 +74,7 @@ async function askFreshWeight(){
   if(!dialog||!form||!input||dialog.open)return null;
   weightDialogPending=true;
   const initialRepository=localRepository,initialScope=initialRepository?.accountScope;
-  const {parseNewWeightKg,bodyWeightTrend}=await weightHelpersPromise.catch(()=>({}));
+  const {parseNewWeightKg,bodyWeightTrend}=await loadWeightHelpers().catch(()=>({}));
   if(!parseNewWeightKg||!bodyWeightTrend||initialRepository!==localRepository
     ||initialScope!==localRepository?.accountScope||!initialScope?.startsWith('user:')
     ||localDataState!=='ready'){
@@ -258,7 +259,7 @@ async function toggleDone(id){
      if(!isCurrent())return false;
      const weightInput=await askFreshWeight();
      if(weightInput===null||!isCurrent())return false;
-     const {createWeightApplicationDraft}=await weightHelpersPromise;
+     const {createWeightApplicationDraft}=await loadWeightHelpers();
      if(!isCurrent())return false;
      const draft=createWeightApplicationDraft({
        operationId:crypto.randomUUID(),routineId:routine.id,scheduledDate,

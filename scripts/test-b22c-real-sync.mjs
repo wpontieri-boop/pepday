@@ -269,9 +269,24 @@ export function createB22CRealRunner({
       'Frasco remoto não pertence aos IDs do run atual'); return result.data[0];
   }
 
+  // Legacy-sync QA: exercises an already pending pre-weight operation against the
+  // unchanged old RPC. New user applications must always use the weight validator.
+  async function enqueueLegacyApplicationForQa({operationId,routine,vial,scheduledDate}){
+    const rr=routine?.remoteRef,vr=vial?.remoteRef;
+    assert(rr?.status==='synced'&&vr?.status==='synced'&&rr.id&&rr.versionId&&vr.id,
+      'Legacy QA requires preconfirmed local-to-remote references');
+    return state.repository.outbox.enqueue({
+      operationId,type:'application',entityType:'application',
+      entityId:`${routine.id}:${scheduledDate}`,dependencies:[],blockedReason:null,
+      payload:{expectedUserId:state.user.id,localRoutineId:routine.id,localVialId:vial.id,
+        routineId:rr.id,routineVersionId:rr.versionId,vialId:vr.id,
+        scheduledDate,appliedAt:null}
+    });
+  }
+
   async function primaryScenario() {
     const routine = await state.repository.routines.get('local-routine-primary'), vial = await state.repository.vials.get('local-vial-primary');
-    await state.repository.enqueueApplicationIntent({ operationId: fixture.applicationPrimary, routine, vial, scheduledDate: isoDate() });
+    await enqueueLegacyApplicationForQa({ operationId: fixture.applicationPrimary, routine, vial, scheduledDate: isoDate() });
     await runEngine(apiWithLostResponse(fixture.applicationPrimary));
     let queued = await state.repository.outbox.get(fixture.applicationPrimary);
     assert(queued.status === 'pending' && queued.operationId === fixture.applicationPrimary, 'Resposta perdida não preservou a intenção Application');
@@ -311,7 +326,7 @@ export function createB22CRealRunner({
 
   async function localFailureRepairScenario() {
     const routine = await state.repository.routines.get('local-routine-repair'), vial = await state.repository.vials.get('local-vial-repair');
-    await state.repository.enqueueApplicationIntent({ operationId: fixture.applicationRepair, routine, vial, scheduledDate: isoDate() });
+    await enqueueLegacyApplicationForQa({ operationId: fixture.applicationRepair, routine, vial, scheduledDate: isoDate() });
     const realPersist = state.repository.persistRemoteConfirmation.bind(state.repository); let failed = false;
     const proxy = { ...state.repository, get accountScope() { return state.repository.accountScope; },
       async persistRemoteConfirmation(input) { if (!failed) { failed = true; throw Object.assign(new Error('Falha local simulada'), { name: 'QuotaExceededError' }); } return realPersist(input); } };
