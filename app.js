@@ -72,12 +72,20 @@ async function askFreshWeight(){
   const dialog=$('#weightEntryDialog'),form=$('#weightEntryForm'),input=$('#weightEntryValue');
   if(!dialog||!form||!input||dialog.open)return null;
   weightDialogPending=true;
+  const initialRepository=localRepository,initialScope=initialRepository?.accountScope;
   const {parseNewWeightKg,bodyWeightTrend}=await weightHelpersPromise.catch(()=>({}));
-  if(!parseNewWeightKg||!bodyWeightTrend){weightDialogPending=false;return null}
-  const userId=localRepository?.accountScope?.slice(5);
-  const current=bodyWeightTrend(confirmedApplications,{userId});
-  $('#weightEntryReference').textContent=current.latestKg===null?'Sem peso anterior registrado.':
-    'Último peso registrado: '+weightKgText(current.latestKg)+' (somente referência).';
+  if(!parseNewWeightKg||!bodyWeightTrend||initialRepository!==localRepository
+    ||initialScope!==localRepository?.accountScope||!initialScope?.startsWith('user:')
+    ||localDataState!=='ready'){
+    weightDialogPending=false;return null;
+  }
+  const current=bodyWeightTrend(confirmedApplications,{userId:initialScope.slice(5)});
+  const lastPoint=current.points.at(-1);
+  $('#weightEntryReference').textContent=lastPoint
+    ?'Último peso: '+weightKgText(lastPoint.weightKg)+' em '+
+      new Date(lastPoint.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+
+      ' (somente referência).'
+    :'Sem peso anterior registrado.';
   input.value='';$('#weightEntryConfirm').disabled=true;
   $('#weightEntryFeedback').textContent='Digite seu peso atual para confirmar.';
   return new Promise(resolve=>{
