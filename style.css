@@ -413,3 +413,24 @@ body.tutorial-open{overflow:hidden}
 .free-ad-preview strong{font-size:13px;color:#d7edf7}
 .free-ad-preview span{font-size:10px;color:#7fa4b7}
 .free-ad-mount .adsbygoogle{width:100%;min-height:78px}
+
+/* V3.0 Peso: UI isolada, somente dados da conta e aplicações confirmadas. */
+.weight-entry-dialog{color:var(--text,#f0fbff);background:#0a2030;border:1px solid #27536d;border-radius:20px;padding:22px;width:min(92vw,430px);max-height:85vh;overflow:auto;box-shadow:0 18px 60px #0009}
+.weight-entry-dialog::backdrop{background:rgba(0,8,17,.78)}
+.weight-entry-dialog small{color:var(--cyan,#6bd9f7);font-weight:800;letter-spacing:.07em}
+.weight-entry-dialog h3{font-size:22px;margin:10px 0}
+.weight-entry-dialog label{display:block;margin:18px 0 7px}
+.weight-entry-dialog .weight-input-unit input{font-size:24px;min-height:52px}
+.weight-entry-dialog .account-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.weight-entry-dialog .account-actions button{flex:1 1 130px}
+.weight-entry-dialog #weightEntryFeedback{min-height:1.5em;color:#a9c5d4}
+.weight-history-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.weight-history-overview>div{background:#0b2938;border:1px solid #25546a;border-radius:15px;padding:12px}
+.weight-history-overview small{display:block;font-size:11px;letter-spacing:.04em;color:#a3c2d3}
+.weight-history-overview strong{display:block;font-size:25px;margin-top:7px;color:#e8fbff;font-variant-numeric:tabular-nums}
+.weight-chart-wrap{width:100%;margin:12px 0;min-height:75px}
+.weight-chart-wrap svg{display:block;max-width:100%;width:100%;height:auto}
+.weight-history-list{list-style:none;padding:0;margin:8px 0 12px}
+.weight-history-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #214357}
+.weight-history-list li>span{color:#a3c2d3;font-size:13px}
+.weight-history-list li strong{color:#e7faff;white-space:nowrap}
